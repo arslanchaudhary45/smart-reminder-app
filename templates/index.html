@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="stats">
+  <div class="stat"><div class="label">Pending</div><div class="value">{{ stats.pending }}</div></div>
+  <div class="stat"><div class="label">Overdue</div><div class="value {{ 'red' if stats.overdue else '' }}">{{ stats.overdue }}</div></div>
+  <div class="stat"><div class="label">Due in next 24h</div><div class="value {{ 'amber' if stats.due_24h else '' }}">{{ stats.due_24h }}</div></div>
+  <div class="stat"><div class="label">Completed</div><div class="value green">{{ stats.completed }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Add a reminder</h2>
+  <form method="post" action="{{ url_for('add') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="title">Title</label>
+        <input type="text" id="title" name="title" placeholder="e.g. Pay electricity bill" required>
+      </div>
+      <div class="field">
+        <label for="due">Due date/time</label>
+        <input type="datetime-local" id="due" name="due" required>
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category" name="category">
+          {% for c in categories %}
+          <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="note">Note (optional)</label>
+        <input type="text" id="note" name="note" placeholder="e.g. Lab Assignment 3">
+      </div>
+    </div>
+    <button class="btn" type="submit">Add reminder</button>
+  </form>
+</div>
+
+{% if overdue %}
+<div class="card">
+  <h2>Overdue</h2>
+  <table>
+    <thead>
+      <tr><th>Reminder</th><th>Category</th><th>Due</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for r in overdue %}
+      <tr>
+        <td><strong>{{ r.title }}</strong>{% if r.note %}<br><span class="help">{{ r.note }}</span>{% endif %}</td>
+        <td><span class="badge {{ r.category_badge }}">{{ r.category }}</span></td>
+        <td>{{ r.due_display }}</td>
+        <td><span class="badge {{ r.status_badge }}">{{ r.status_label }}</span></td>
+        <td>
+          <div class="btn-row">
+            <form class="inline" method="post" action="{{ url_for('complete', reminder_id=r.id) }}">
+              <button class="btn small" type="submit">Complete</button>
+            </form>
+            <form class="inline" method="post" action="{{ url_for('delete', reminder_id=r.id) }}">
+              <button class="btn small danger" type="submit" data-confirm="Delete reminder '{{ r.title }}'?">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if due_soon %}
+<div class="card">
+  <h2>Due soon — within {{ window_hours|int if window_hours == window_hours|int else window_hours }} hour(s)</h2>
+  <table>
+    <thead>
+      <tr><th>Reminder</th><th>Category</th><th>Due</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for r in due_soon %}
+      <tr>
+        <td><strong>{{ r.title }}</strong>{% if r.note %}<br><span class="help">{{ r.note }}</span>{% endif %}</td>
+        <td><span class="badge {{ r.category_badge }}">{{ r.category }}</span></td>
+        <td>{{ r.due_display }}</td>
+        <td><span class="badge {{ r.status_badge }}">{{ r.status_label }}</span></td>
+        <td>
+          <div class="btn-row">
+            <form class="inline" method="post" action="{{ url_for('complete', reminder_id=r.id) }}">
+              <button class="btn small" type="submit">Complete</button>
+            </form>
+            <form class="inline" method="post" action="{{ url_for('delete', reminder_id=r.id) }}">
+              <button class="btn small danger" type="submit" data-confirm="Delete reminder '{{ r.title }}'?">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Reminders <span class="help">(now: {{ now_display }})</span></h2>
+  <form method="get" action="{{ url_for('index') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="filter-category">Category</label>
+        <select id="filter-category" name="category">
+          <option value="">All categories</option>
+          {% for c in categories %}
+          <option value="{{ c }}" {{ 'selected' if c == category else '' }}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-show">Show</label>
+        <select id="filter-show" name="show">
+          <option value="pending" {{ 'selected' if show == 'pending' else '' }}>Pending only</option>
+          <option value="all" {{ 'selected' if show == 'all' else '' }}>All (incl. completed)</option>
+          <option value="completed" {{ 'selected' if show == 'completed' else '' }}>Completed only</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-hours">Due-soon window (hours)</label>
+        <input type="number" id="filter-hours" name="within_hours" min="1" step="1" value="{{ window_hours|int if window_hours == window_hours|int else window_hours }}">
+      </div>
+    </div>
+    <button class="btn secondary" type="submit">Apply filters</button>
+  </form>
+  {% if rows %}
+  <table style="margin-top: 12px;">
+    <thead>
+      <tr><th>Reminder</th><th>Category</th><th>Due</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr class="{{ 'done' if r.completed else '' }}">
+        <td><strong>{{ r.title }}</strong><br><span class="help">#{{ r.id }}{% if r.note %} &middot; {{ r.note }}{% endif %}{% if r.completed_at %} &middot; completed {{ r.completed_at }}{% endif %}</span></td>
+        <td><span class="badge {{ r.category_badge }}">{{ r.category }}</span></td>
+        <td>{{ r.due_display }}</td>
+        <td><span class="badge {{ r.status_badge }}">{{ r.status_label }}</span></td>
+        <td>
+          <div class="btn-row">
+            {% if not r.completed %}
+            <form class="inline" method="post" action="{{ url_for('complete', reminder_id=r.id) }}">
+              <button class="btn small" type="submit">Complete</button>
+            </form>
+            <form class="inline" method="post" action="{{ url_for('dismiss', reminder_id=r.id) }}">
+              <button class="btn small secondary" type="submit">Dismiss</button>
+            </form>
+            {% endif %}
+            <form class="inline" method="post" action="{{ url_for('delete', reminder_id=r.id) }}">
+              <button class="btn small danger" type="submit" data-confirm="Delete reminder '{{ r.title }}'?">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No reminders found. Add your first reminder above.</p>
+  {% endif %}
+</div>
+{% endblock %}
